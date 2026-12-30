@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Admin = role "admin" on the caller's own user document.
+    // Promote your first admin in the Firebase console (see README), then grant
+    // others from the admin panel's Users tab.
+    function isAdmin() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // ---- catalogue: public read, admin-only writes ----
+    match /titles/{id} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /meta/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---- accounts ----
+    match /users/{uid} {
+      // users read themselves; admins read everyone (for the Users tab)
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      // create your own document — but never with elevated fields
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.get('role', 'user') == 'user'
+        && request.resource.data.get('isAdmin', false) == false;
+
+      // update your own profile/watchlist — role fields are admin-only;
+      // admins may update anyone (rename, plans, premium days, roles)
+      allow update: if isAdmin()
+        || (signedIn()
+            && request.auth.uid == uid
+            && request.resource.data.get('role', 'user') == 'user'
+            && request.resource.data.get('isAdmin', false) == false);
+
+      allow delete: if isAdmin();
+    }
+
+    // ---- coupons: signed-in users may read (redeem), admins manage ----
+    match /coupons/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ---- movie requests: any signed-in user sends, admins review ----
+    match /requests/{id} {
+      allow read: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 200;
+      allow update, delete: if isAdmin();
+    }
+
+    // everything else is closed
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

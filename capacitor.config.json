@@ -1,0 +1,6 @@
+{
+  "appId": "com.superfilx.app",
+  "appName": "SuperFilx",
+  "webDir": "dist",
+  "server": { "androidScheme": "https" }
+}
