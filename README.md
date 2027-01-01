@@ -113,7 +113,18 @@ SuperFilx can resolve playable HLS stream links on demand from a local MediaMash
 2. In **Admin → Movies / TV Shows**, use **Import with stream links** to search by title and auto-fill metadata + `videoUrl` / `vlcUrl` / `mxUrl`, or **Resolve stream link** in the form to refresh an expiring link.
 3. In the **Player**, tap **Resolve stream** to fetch fresh sources at play time and switch between providers/qualities — HLS plays in-app via `hls.js`, and **VLC** / **MX Player** buttons open the direct link externally.
 
-Set `VITE_STREAM_API` at build time to point at a different host. Links are signed and expire (a few hours), so resolve again when a stream stops playing. Remote users can only reach this backend if it is hosted on a non-datacenter IP reachable from their device.
+Set `VITE_STREAM_API` at build time for the default backend URL. Links are signed and expire (a few hours), so resolve again when a stream stops playing.
+
+### Letting other people watch
+Datacenter hosts (Vercel, Netlify, etc.) get blocked by providers, so keep the backend running on a residential/mobile connection (your phone) and expose it with a public tunnel:
+
+```bash
+cloudflared tunnel --no-autoupdate --url http://127.0.0.1:3099
+```
+
+That prints a public `https://…trycloudflare.com` URL. Paste it into **Admin → Settings → Stream backend URL** and click Save — with cloud mode on it is stored in `meta/stream` (public read, admin write) so **every visitor** resolves streams through that URL, while the backend still fetches from your phone's residential IP. No rebuild needed to change the URL later.
+
+Quick tunnels change their URL each restart; for a stable URL use a named Cloudflare Tunnel with your own domain, or keep `meta/stream` updated whenever the URL changes. The backend must stay online for anyone to play.
 
 **3. Lock down Firestore**
 ```bash

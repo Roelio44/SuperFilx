@@ -5,7 +5,7 @@ import {
   Settings, ListVideo, Check, Plus, Film, SkipForward, Tv2, Smartphone, RefreshCw,
 } from 'lucide-react'
 import { openExternal } from '../lib/players.js'
-import { STREAM_API, getSources, absoluteUrl, pickBestSource } from '../lib/streams.js'
+import { getStreamApi, getSources, absoluteUrl, pickBestSource } from '../lib/streams.js'
 
 const fmt = (s) => {
   if (!isFinite(s) || s < 0) s = 0
@@ -108,7 +108,7 @@ export default function Player({ movie, movies, watchlist, onClose, onSwitch, on
       setSources(list)
       setSourceIdx(Math.max(0, list.indexOf(best)))
     } catch (err) {
-      setResolveMsg(`Could not reach ${STREAM_API} — is the local stream backend running?`)
+      setResolveMsg(`Could not reach ${getStreamApi()} — is the stream backend running?`)
     } finally {
       setResolving(false)
     }

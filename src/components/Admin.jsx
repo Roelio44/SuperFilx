@@ -8,7 +8,7 @@ import { BrandLogo } from '../icons.jsx'
 import { plans } from '../data.js'
 import { firebaseEnabled } from '../firebase.js'
 import { tmdbReady, searchTMDB, tmdbPatch } from '../lib/tmdb.js'
-import { STREAM_API, searchStreams, resolveTitle, getSources, pickBestSource, absoluteUrl } from '../lib/streams.js'
+import { getStreamApi, saveStreamApi, searchStreams, resolveTitle, getSources, pickBestSource, absoluteUrl } from '../lib/streams.js'
 
 const SECTIONS = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -51,6 +51,8 @@ export default function Admin({
   const [streamRes, setStreamRes] = useState([])
   const [streamState, setStreamState] = useState('') // '' | busy | empty | error
   const [streamMsg, setStreamMsg] = useState('')
+  const [apiUrl, setApiUrl] = useState(getStreamApi)
+  const [apiMsg, setApiMsg] = useState('')
 
   // inline user editing
   const [editUid, setEditUid] = useState(null)
@@ -254,7 +256,7 @@ export default function Admin({
     <div className="panel">
       <div className="panel-head">
         <h3>Import with stream links</h3>
-        <span className="link">{STREAM_API}</span>
+        <span className="link">{getStreamApi()}</span>
       </div>
       <form className="tmdb-bar" onSubmit={runStreamSearch}>
         <input
@@ -269,7 +271,7 @@ export default function Admin({
       </form>
       {streamState === 'busy' && <p className="hint">Resolving stream sources…</p>}
       {streamState === 'error' && (
-        <p className="hint err">Could not reach {STREAM_API} — start the local stream backend on this phone.</p>
+        <p className="hint err">Could not reach {getStreamApi()} — set a working stream backend URL in Settings.</p>
       )}
       {streamState === 'empty' && <p className="hint">No results or sources — try another title.</p>}
       {streamMsg && <p className="hint">{streamMsg}</p>}
@@ -700,6 +702,17 @@ export default function Admin({
                 />
               </div>
             ))}
+            <div className="settings-row" style={{ display: 'block', marginTop: 18 }}>
+              <div><b>Stream backend URL</b><small>Public URL of the MediaMash backend. All viewers use this to resolve live links; saved for everyone when cloud mode is on.</small></div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                <input value={apiUrl} onChange={e => setApiUrl(e.target.value)} placeholder="https://your-tunnel.trycloudflare.com" style={{ flex: 1 }} aria-label="Stream backend URL" />
+                <button className="btn btn-primary btn-sm" onClick={async () => {
+                  try { setApiMsg(`Saved: ${await saveStreamApi(apiUrl)}`) }
+                  catch (err) { setApiMsg(err.message) }
+                }}>Save</button>
+              </div>
+              {apiMsg && <small style={{ display: 'block', color: 'var(--muted)', marginTop: 6 }}>{apiMsg}</small>}
+            </div>
             <p style={{ color: 'var(--muted)', fontSize: 12, marginTop: 18 }}>
               This panel is only visible to admins{firebaseEnabled ? ' (Firebase role check on the client — enforce roles in your security rules too)' : ' (local mode: the signed-in browser owner)'}.
             </p>

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { starterMovies, genreList } from './data'
 import { watchAuth, signInEmail, signUpEmail, signInGoogle, signInLocal, signOutUser, firebaseEnabled } from './lib/auth.js'
 import { fetchProfile, saveWatchlist, fetchTitles, pushTitle, removeTitle as cloudRemoveTitle, mergeLocalTitles } from './lib/cloud.js'
+import { loadStreamApi } from './lib/streams.js'
 import { readUsers, readCoupons, loadUsers, saveUser, deleteUser, loadCoupons, saveCoupon, deleteCoupon, mergeUser, readRequests, loadRequests, saveRequest, deleteRequest } from './lib/store.js'
 import TopBar from './components/TopBar.jsx'
 import Onboarding from './components/Onboarding.jsx'
@@ -55,6 +56,7 @@ export default function App() {
 
   // ---- auth: Firebase when configured, localStorage demo otherwise ----
   useEffect(() => watchAuth(u => setUser(u)), [])
+  useEffect(() => { loadStreamApi() }, [])
 
   // ---- admin panel is admins only ----
   useEffect(() => { if (view === 'Admin' && !isAdmin) setView('Profile') }, [view, isAdmin])

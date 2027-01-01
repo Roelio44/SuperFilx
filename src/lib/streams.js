@@ -1,12 +1,51 @@
 const env = (typeof import.meta !== 'undefined' && import.meta.env) || {}
 
-export const STREAM_API = String(env.VITE_STREAM_API || 'http://localhost:3099').replace(/\/+$/, '')
+const DEFAULT_API = String(env.VITE_STREAM_API || 'http://localhost:3099').replace(/\/+$/, '')
+const validUrl = (v) => /^https?:\/\//i.test(String(v || '').trim())
+
+let api = DEFAULT_API
+try {
+  const saved = localStorage.getItem('sf-stream-api')
+  if (validUrl(saved)) api = saved.replace(/\/+$/, '')
+} catch {}
+
+export const getStreamApi = () => api
+export function setStreamApi(url) {
+  if (!validUrl(url)) return false
+  api = String(url).trim().replace(/\/+$/, '')
+  try { localStorage.setItem('sf-stream-api', api) } catch {}
+  return true
+}
+
+export async function loadStreamApi() {
+  try {
+    const { getFs } = await import('./cloud.js')
+    const ctx = await getFs()
+    if (ctx) {
+      const snap = await ctx.fs.getDoc(ctx.fs.doc(ctx.db, 'meta', 'stream'))
+      const url = snap.data()?.url
+      if (validUrl(url)) { setStreamApi(url); return api }
+    }
+  } catch {}
+  return api
+}
+
+export async function saveStreamApi(url) {
+  if (!validUrl(url)) throw new Error('Enter a full http:// or https:// URL')
+  setStreamApi(url)
+  try {
+    const { getFs } = await import('./cloud.js')
+    const ctx = await getFs()
+    if (ctx) await ctx.fs.setDoc(ctx.fs.doc(ctx.db, 'meta', 'stream'), { url: api }, { merge: true })
+  } catch {}
+  return api
+}
 
 const get = async (path, timeout = 30000) => {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeout)
   try {
-    const res = await fetch(`${STREAM_API}${path}`, { signal: ctrl.signal })
+    const res = await fetch(`${getStreamApi()}${path}`, { signal: ctrl.signal })
     if (!res.ok) {
       let msg = `Stream API ${res.status}`
       try {
@@ -40,7 +79,7 @@ export async function getSources(tmdbId, kind = 'movie', season = 1, episode = 1
   return data.sources || []
 }
 
-export const absoluteUrl = (url) => /^https?:\/\//i.test(url) ? url : `${STREAM_API}${url}`
+export const absoluteUrl = (url) => /^https?:\/\//i.test(url) ? url : `${getStreamApi()}${url}`
 
 export function pickBestSource(sources = []) {
   if (!sources.length) return null
