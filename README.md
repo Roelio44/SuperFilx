@@ -106,6 +106,15 @@ npm run build        # → dist/
 
 Without `VITE_TMDB_PROXY` the client falls back to `VITE_TMDB_API_KEY` (fine for local dev; the key is then visible in the bundle).
 
+## Live stream links (local MediaMash / OMSS backend)
+SuperFilx can resolve playable HLS stream links on demand from a local MediaMash backend running on the same phone (providers block datacenter IPs, so this works from your phone's IP, not from Vercel/Netlify).
+
+1. Run the MediaMash backend on the phone at `http://localhost:3099` (default `VITE_STREAM_API`).
+2. In **Admin → Movies / TV Shows**, use **Import with stream links** to search by title and auto-fill metadata + `videoUrl` / `vlcUrl` / `mxUrl`, or **Resolve stream link** in the form to refresh an expiring link.
+3. In the **Player**, tap **Resolve stream** to fetch fresh sources at play time and switch between providers/qualities — HLS plays in-app via `hls.js`, and **VLC** / **MX Player** buttons open the direct link externally.
+
+Set `VITE_STREAM_API` at build time to point at a different host. Links are signed and expire (a few hours), so resolve again when a stream stops playing. Remote users can only reach this backend if it is hosted on a non-datacenter IP reachable from their device.
+
 **3. Lock down Firestore**
 ```bash
 npm i -g firebase-tools && firebase login

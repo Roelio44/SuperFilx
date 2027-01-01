@@ -81,6 +81,8 @@ export async function searchTMDB(query, type = 'movie') {
 export async function tmdbPatch(result) {
   const map = result.kind === 'tv' ? TV_GENRES : MOVIE_GENRES
   const patch = {
+    tmdbId: String(result.tmdbId),
+    kind: result.kind,
     title: result.title || '',
     rating: result.rating || '0.0',
     genre: pickGenre(result.genreIds, map),

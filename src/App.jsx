@@ -22,6 +22,7 @@ const emptyForm = () => ({
   title: '', type: 'Movie', genre: 'Action', year: new Date().getFullYear(),
   rating: '7.5', duration: '1h 40m', language: 'Hindi', quality: 'HD',
   description: '', poster: '', backdrop: '', videoUrl: '', vlcUrl: '', mxUrl: '',
+  tmdbId: '', kind: 'movie',
 })
 
 export default function App() {

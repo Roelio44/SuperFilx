@@ -8,6 +8,7 @@ import { BrandLogo } from '../icons.jsx'
 import { plans } from '../data.js'
 import { firebaseEnabled } from '../firebase.js'
 import { tmdbReady, searchTMDB, tmdbPatch } from '../lib/tmdb.js'
+import { STREAM_API, searchStreams, resolveTitle, getSources, pickBestSource, absoluteUrl } from '../lib/streams.js'
 
 const SECTIONS = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -45,6 +46,12 @@ export default function Admin({
   const [tmdbRes, setTmdbRes] = useState([])
   const [tmdbState, setTmdbState] = useState('') // '' | busy | empty | error
 
+  // Stream API import (local backend)
+  const [streamQ, setStreamQ] = useState('')
+  const [streamRes, setStreamRes] = useState([])
+  const [streamState, setStreamState] = useState('') // '' | busy | empty | error
+  const [streamMsg, setStreamMsg] = useState('')
+
   // inline user editing
   const [editUid, setEditUid] = useState(null)
   const [ud, setUd] = useState(null)
@@ -69,6 +76,7 @@ export default function Admin({
     if (key === 'movies' || key === 'series') {
       onResetForm(key === 'series' ? 'Series' : 'Movie')
       setTmdbRes([]); setTmdbQ(''); setTmdbState('')
+      setStreamRes([]); setStreamQ(''); setStreamState(''); setStreamMsg('')
       setEditUid(null)
     }
   }
@@ -95,6 +103,61 @@ export default function Admin({
       setTmdbRes([]); setTmdbQ(''); setTmdbState('')
     } catch {
       setTmdbState('error')
+    }
+  }
+
+  // ---------- Stream API ----------
+  const runStreamSearch = async (e) => {
+    e.preventDefault()
+    if (!streamQ.trim()) return
+    setStreamState('busy'); setStreamMsg('')
+    try {
+      const r = await searchStreams(streamQ, tmdbType)
+      setStreamRes(r)
+      setStreamState(r.length ? '' : 'empty')
+    } catch {
+      setStreamState('error')
+    }
+  }
+
+  const useStreamResult = async (item) => {
+    setStreamState('busy'); setStreamMsg('')
+    try {
+      const { sources, patch } = await resolveTitle(item, tmdbType)
+      setForm(f => ({ ...f, ...patch, type: sectionType }))
+      setStreamRes([]); setStreamQ('')
+      setStreamState(sources.length ? '' : 'empty')
+      setStreamMsg(sources.length
+        ? `Loaded ${sources.length} stream source${sources.length > 1 ? 's' : ''} — click Save to add this title.`
+        : 'Metadata loaded, but no streams were found right now — click Save anyway or retry later.')
+    } catch {
+      setStreamState('error')
+    }
+  }
+
+  const refreshLinks = async () => {
+    setStreamMsg('')
+    const kind = form.kind || tmdbType
+    let id = form.tmdbId
+    if (!id && form.title) {
+      setStreamState('busy')
+      try {
+        const found = await searchStreams(form.title, kind)
+        const match = found.find(r => String(r.title).toLowerCase() === String(form.title).toLowerCase()) || found[0]
+        if (match) id = match.id
+      } catch { setStreamState('error'); return }
+    }
+    if (!id) { setStreamState('error'); setStreamMsg('No TMDB ID — search the Stream API below first.'); return }
+    try {
+      const sources = await getSources(id, kind)
+      const best = pickBestSource(sources)
+      if (!best) { setStreamMsg('No streams available right now.'); return }
+      const url = absoluteUrl(best.url)
+      setForm(f => ({ ...f, tmdbId: String(id), kind, videoUrl: url, vlcUrl: url, mxUrl: url }))
+      setStreamState('')
+      setStreamMsg(`Fresh link set from ${best.provider?.name || 'stream'} (${best.quality || 'Auto'}).`)
+    } catch {
+      setStreamState('error')
     }
   }
 
@@ -187,11 +250,56 @@ export default function Admin({
     </div>
   )
 
+  const streamPanel = (
+    <div className="panel">
+      <div className="panel-head">
+        <h3>Import with stream links</h3>
+        <span className="link">{STREAM_API}</span>
+      </div>
+      <form className="tmdb-bar" onSubmit={runStreamSearch}>
+        <input
+          value={streamQ}
+          onChange={e => setStreamQ(e.target.value)}
+          placeholder={`Search ${section === 'series' ? 'TV shows' : 'movies'} for stream links…`}
+          aria-label="Stream API search"
+        />
+        <button className="btn btn-primary" type="submit" disabled={streamState === 'busy'}>
+          <Search size={16} /> Search
+        </button>
+      </form>
+      {streamState === 'busy' && <p className="hint">Resolving stream sources…</p>}
+      {streamState === 'error' && (
+        <p className="hint err">Could not reach {STREAM_API} — start the local stream backend on this phone.</p>
+      )}
+      {streamState === 'empty' && <p className="hint">No results or sources — try another title.</p>}
+      {streamMsg && <p className="hint">{streamMsg}</p>}
+      <div className="tmdb-list">
+        {streamRes.map(r => (
+          <div className="tmdb-row" key={r.id}>
+            {r.poster
+              ? <img src={r.poster} alt="" loading="lazy" />
+              : <span className="noimg"><Film size={16} /></span>}
+            <span className="grow">
+              <b>{r.title}</b>
+              <small>{String(r.year || '').slice(0, 4) || '—'} · ★ {r.rating}</small>
+            </span>
+            <button className="btn btn-outline btn-sm" type="button" onClick={() => useStreamResult(r)}>Use</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+
   const addForm = (
     <div className="panel">
       <div className="panel-head">
         <h3>{editing ? `Edit “${form.title || 'title'}”` : section === 'series' ? 'Add a TV show' : 'Add a movie'}</h3>
-        {editing && <span className="link">editing</span>}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <button className="btn btn-outline btn-sm" type="button" onClick={refreshLinks} title="Fetch a fresh stream link from the local backend">
+            Resolve stream link
+          </button>
+          {editing && <span className="link">editing</span>}
+        </div>
       </div>
       <form className="form-grid" onSubmit={e => onSaveTitle(e, sectionType)}>
         {FIELDS.map(([k, label]) => (
@@ -369,8 +477,8 @@ export default function Admin({
           </>
         )}
 
-        {section === 'movies' && <>{tmdbPanel}{addForm}{manageList(movieList)}</>}
-        {section === 'series' && <>{tmdbPanel}{addForm}{manageList(seriesList)}</>}
+        {section === 'movies' && <>{streamPanel}{tmdbPanel}{addForm}{manageList(movieList)}</>}
+        {section === 'series' && <>{streamPanel}{tmdbPanel}{addForm}{manageList(seriesList)}</>}
 
         {section === 'users' && (
           <div className="panel">
